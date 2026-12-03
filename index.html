@@ -312,6 +312,24 @@
   .xrow.fin .nm, .xrow.fin .tm { color: var(--muted); }
   .xrow.fin .xkind { color: var(--muted); }
   button.okchip { border: 0; }
+  div.xrow { cursor: pointer; }
+  div.xrow:active { background: var(--amber-bg); }
+  /* 追加依頼だけの画面：開いた瞬間に「いつもの清掃ではない」と分かるよう、上に色の帯（ishiiさん 2026-12-03） */
+  .xband { display: flex; align-items: center; gap: 8px; background: var(--amber-bg); color: var(--amber); font-size: 14px; font-weight: 700; padding: 11px 16px; }
+  .xband svg { width: 18px; height: 18px; flex: none; }
+  #xView .vhead .t span { font-size: 14px; font-weight: 600; }
+  #xView .vhead .t b { font-size: 22px; line-height: 1.35; margin-top: 2px; }
+  .xchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .xchips span { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--line); color: var(--sub); }
+  .xchips .hot { background: var(--red-bg); color: var(--red); }
+  .xchips .stayc { background: var(--blue-bg); color: var(--blue); }
+  .xchips .okc { background: var(--matcha-bg); color: var(--matcha-ink); }
+  .xtodo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; margin-bottom: 14px; }
+  .xtodo div { display: flex; align-items: center; gap: 10px; padding: 11px 0; font-size: 17px; font-weight: 600; }
+  .xtodo div + div { border-top: 1px solid var(--line); }
+  .xtodo svg { width: 22px; height: 22px; color: var(--matcha); flex: none; }
+  .xmemo { background: var(--amber-bg); color: var(--amber); border-radius: 12px; padding: 10px 12px; font-size: 15px; line-height: 1.5; margin-bottom: 14px; white-space: pre-wrap; }
+  .xby { font-size: 12px; color: var(--sub); margin: 12px 2px 0; }
   .sheet .xgo { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; background: var(--card); color: var(--matcha-ink); border: 2px solid var(--matcha); font-weight: 700; }
   .sheet .xgo.pri { background: var(--matcha); color: #fff; }
   .sheet .xgo svg { width: 20px; height: 20px; }
@@ -366,14 +384,12 @@
     <button class="no" id="sheetNo">やめる</button>
   </div>
 </div>
-<div class="sheet" id="xSheet">
-  <div class="panel">
-    <div class="q" id="xQ"></div>
-    <div class="doneSub" id="xSub"></div>
-    <button class="xgo pri" data-act="xDone">完了にする</button>
-    <button class="xgo" data-act="xDonePhoto" id="xPhotoBtn"></button>
-    <button class="no" data-act="xClose">やめる</button>
-  </div>
+<div class="viewer" id="xView">
+  <div class="xband" id="xBand"></div>
+  <div class="vhead"><div class="t"><span id="xvRoom"></span><b id="xvKind"></b><div class="xchips" id="xvChips"></div></div>
+    <button class="x" data-act="xClose" aria-label="閉じる"></button></div>
+  <div class="rbody" id="xvBody"></div>
+  <div class="rfoot" id="xvFoot"></div>
 </div>
 <input type="file" id="xPick" accept="image/*" multiple hidden>
 <div class="viewer" id="roomSheet">
@@ -708,26 +724,42 @@
   }
 
   // ---------------------------------------------------------------- 追加依頼（完了はボタンだけで可。写真は任意。ishiiさん 2026-12-03）
+  const svgI0 = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
   function xRow(x) {
     const dd = x.due.slice(0, 10), fin = x.state === 'done', over = !fin && x.due < nowIsoJst();
     const lab = over ? '期限切れ' : rel(dd);
     const tm = '<div class="tm"><small class="i">' + lab + '</small>' + hm(x.due) + '<small>' + (over && dd !== today ? md(dd) + ' まで' : 'まで') + '</small></div>';
-    return '<div class="row xrow' + (over ? ' over' : '') + (fin ? ' fin' : '') + '">' + tm + '<div class="nm">' + roomName(x.room) + '<span class="xkind">' + esc(x.kind) + '</span>'
+    return '<div class="row xrow' + (over ? ' over' : '') + (fin ? ' fin' : '') + '" role="button" tabindex="0" data-act="xAsk" data-id="' + x.id + '">' + tm + '<div class="nm">' + roomName(x.room) + '<span class="xkind">' + esc(x.kind) + '</span>'
       + (x.memo ? '<span class="note">' + esc(x.memo) + '</span>' : '') + (x.by ? '<small>依頼：' + esc(x.by) + '</small>' : '') + '</div>'
-      + (fin ? '<button class="okchip" data-act="xUndo" data-id="' + x.id + '">完了 ' + hm(x.doneAt) + (x.photos ? '・写真' + x.photos : '') + '</button>'
-             : '<button class="xbtn" data-act="xAsk" data-id="' + x.id + '">完了</button>') + '</div>';
+      + (fin ? '<span class="okchip">完了 ' + hm(x.doneAt) + (x.photos ? '・写真' + x.photos : '') + '</span>'
+             : '<span class="xbtn" style="display:flex;align-items:center">ひらく</span>') + '</div>';
   }
   let xCur = null;
+  // 追加依頼だけの画面：やること・メモ・入室方法・完了のボタン2つだけ（前後のゲスト・最終確認・途中報告は出さない）
+  const ICON_BELL = svgI0('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+  const ICON_CHECK = svgI0('<path d="m5 12.5 4.5 4.5L19 7.5"/>');
   function xAsk(id) {
     const x = extras.find(e => e.id === id); if (!x) return;
-    xCur = id;
-    document.getElementById('xQ').textContent = x.room + '\n' + x.kind + ' を完了にしますか？';
-    document.getElementById('xSub').textContent = '期限 ' + md(x.due.slice(0, 10)) + ' ' + hm(x.due) + (x.memo ? '\n' + x.memo : '');
-    document.getElementById('xPhotoBtn').innerHTML = ICON_CAM + '写真を付けて完了（任意）';
-    document.getElementById('xSheet').classList.add('on');
+    xCur = id; roomOpen = 'x:' + id;   // 入室方法の読み込みが、開いている画面を見分けるのに使う
+    const fin = x.state === 'done', dd = x.due.slice(0, 10), over = !fin && x.due < nowIsoJst(), o = occ[x.room] || {};
+    document.getElementById('xBand').innerHTML = ICON_BELL + '追加依頼　通常の清掃ではありません';
+    document.getElementById('xvRoom').textContent = x.room;
+    document.getElementById('xvKind').textContent = x.kind;
+    document.getElementById('xvChips').innerHTML = (fin ? '<span class="okc">完了 ' + md(x.doneAt.slice(0, 10)) + ' ' + hm(x.doneAt) + '</span>'
+        : '<span class="' + (over || dd === today ? 'hot' : '') + '">' + (over ? '期限切れ ' : '') + (['今日', '明日'].includes(rel(dd)) ? rel(dd) : dwk(dd)) + ' ' + hm(x.due) + 'まで</span>')
+      + (o.state === 'stay' ? '<span class="stayc">ゲスト滞在中（' + md(o.out) + ' OUT）</span>' : '');
+    document.getElementById('xvBody').innerHTML = '<div class="rsec">やること</div><div class="xtodo">' + x.kind.split('・').map(k => '<div>' + ICON_CHECK + esc(k) + '</div>').join('') + '</div>'
+      + (x.memo ? '<div class="rsec">メモ</div><div class="xmemo">' + esc(x.memo) + '</div>' : '')
+      + '<div class="rsec">入室方法</div><div id="rKeys"><div class="key"><div class="knote">読み込み中…</div></div></div>'
+      + (x.by ? '<div class="xby">依頼：' + esc(x.by) + '</div>' : '')
+      + (fin ? '<button class="undoLink" data-act="xUndo" data-id="' + x.id + '">この完了を取り消す</button>' : '');
+    document.getElementById('xvFoot').innerHTML = fin ? '<button class="bigBtn sub" data-act="xClose">閉じる</button>'
+      : '<button class="bigBtn sub" data-act="xDonePhoto">' + ICON_CAM + '写真を付けて完了</button><button class="bigBtn" data-act="xDone">完了にする</button>';
+    document.getElementById('xvFoot').style.display = 'flex';
+    document.getElementById('xView').classList.add('on');
+    loadKeys(x.room, roomOpen);
   }
-  function xClose() { document.getElementById('xSheet').classList.remove('on'); }
-  document.getElementById('xSheet').addEventListener('click', (e) => { if (e.target.id === 'xSheet') xClose(); });
+  function xClose() { if (roomOpen && String(roomOpen).indexOf('x:') === 0) roomOpen = null; document.getElementById('xView').classList.remove('on'); document.getElementById('xvBody').innerHTML = ''; }
   // 返事を待たずに画面は完了にする。送れなかったら元に戻して知らせる
   async function xFinish(id, uploads) {
     const x = extras.find(e => e.id === id); if (!x) return;
@@ -750,6 +782,7 @@
   });
   async function xUndo(id) {
     const x = extras.find(e => e.id === id); if (!x) return;
+    xClose();
     if (!(await ask(x.room + ' ' + x.kind + ' の完了を\n取り消しますか？', '取り消す'))) return;
     try { const d = await api('extra_undo', { id: id }); extras = d.extras; saveCache(); render(); toast('取り消しました'); }
     catch (e) { if (!e.silent) toast('取り消せませんでした。もう一度押してください', true); }
@@ -1166,7 +1199,7 @@
   // ---------------------------------------------------------------- 新しい版があれば読み直す
   // GitHub Pages はスマホがページを最大10分覚えている。開いたとき・画面に戻ったときに最新のページを取り、
   // 版の目印（BUILD）が違えば読み直す。公開のたびに bump.sh で目印を書き換える（ishiiさん 2026-09-29）
-  const BUILD = '2026-12-03-131641';
+  const BUILD = '2026-12-03-132519';
   async function checkUpdate() {
     if (running || document.querySelector('.viewer.on, .sheet.on')) return;                                  // 作業中は読み直さない
     try {

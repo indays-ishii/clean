@@ -215,6 +215,9 @@
   .xr .n small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .xr.fin .w, .xr.fin .n { color: var(--muted); }
   .xnone { padding: 12px; font-size: 13px; color: var(--sub); text-align: center; }
+  .xopt { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  .xopt b { display: block; font-size: 16px; color: var(--matcha-ink); }
+  .xopt span { display: block; font-size: 13px; color: var(--sub); margin-top: 4px; line-height: 1.5; }
   .xkinds { display: flex; flex-wrap: wrap; gap: 6px; }
   .xkinds button { border: 1px solid var(--line2); background: var(--card); border-radius: 999px; padding: 7px 13px; font-size: 14px; font-weight: 600; }
   .xkinds button.on { background: var(--matcha); border-color: var(--matcha); color: #fff; }
@@ -329,7 +332,6 @@
     <div class="seg"><button data-act="tab" data-v="day" id="tabDay" class="on">日ごと</button><button data-act="tab" data-v="grid" id="tabGrid">一覧表</button></div>
   </div>
   <div id="view"></div>
-  <button class="addBtn" data-act="add">＋ 臨時の清掃を追加</button>
   <div class="foot" id="foot"></div>
 </main>
 
@@ -890,20 +892,25 @@
   }
   function xBox() {
     const l = xList(), open = l.filter(x => x.state === 'open').length;
-    return '<div class="xhead"><span>追加依頼' + (l.length ? '（未完了 ' + open + '件）' : '') + '</span><button class="xnew" data-act="xNew">＋ 追加依頼を出す</button></div>'
+    return '<div class="xhead"><span>追加依頼' + (l.length ? '（未完了 ' + open + '件）' : '') + '</span><button class="xnew" data-act="addMenu">＋ 依頼を追加</button></div>'
       + (l.length ? '<div class="card">' + l.map(x => '<button class="xr' + (x.state !== 'open' ? ' fin' : '') + '" data-act="xOpen" data-v="' + x.id + '"><span class="w"><small>' + xWhen(x) + '</small>' + hm(x.due) + '</span>'
           + '<span class="n">' + esc(x.room) + '　' + esc(x.kind) + '<small>' + esc([x.memo, x.by ? '依頼：' + x.by : ''].filter(Boolean).join('／')) + '</small></span>' + xChip(x) + '</button>').join('') + '</div>' : '');
   }
-  let xKind = X_KINDS[0];
+  // 追加の入口は1つ。押してから「一部の作業だけ（追加依頼）」か「部屋全体の清掃を1回（臨時の清掃）」を選ぶ（ishiiさん 2026-12-03「ややこしい」）
+  function addMenu() {
+    openSheet('依頼を追加', '清掃会社に頼む内容を選んでください', '<button class="xopt" data-act="xNew"><b>追加依頼（一部の作業だけ）</b><span>タオル届け・ゴミ回収・シーツ交換など。宿泊中の部屋にも頼めます。清掃会社のLINEに1通届き、完了まで残ります</span></button>'
+      + '<button class="xopt" data-act="add"><b>臨時の清掃（部屋全体）</b><span>いつもの清掃を1回足します。完了には写真の報告が必要です</span></button>');
+  }
+  let xKinds = [X_KINDS[0]];
   function xForm() {
-    xKind = X_KINDS[0];
+    xKinds = [X_KINDS[0]];
     const opts = D.rooms.map(r => '<option>' + esc(r) + '</option>').join('');
     const n = jstNow(), next = new Date(n.getTime() + 2 * 3600000);   // 期限の初期値：2時間後の正時
     const day = next.toISOString().slice(0, 10), time = next.toISOString().slice(11, 13) + ':00';
     let name = ''; try { name = localStorage.getItem(X_NAME) || ''; } catch (e) {}
     openSheet('追加依頼を出す', '清掃会社の LINE（' + (D.lineTo || '未設定') + '）に1通届き、アプリに完了まで残ります', '<div class="box">'
       + '<div class="lb">部屋</div><select id="xRoom">' + opts + '</select>'
-      + '<div class="lb" style="margin-top:12px">内容</div><div class="xkinds" id="xKinds">' + X_KINDS.map((k, i) => '<button data-act="xKind" data-v="' + k + '"' + (i ? '' : ' class="on"') + '>' + k + '</button>').join('') + '</div>'
+      + '<div class="lb" style="margin-top:12px">内容（複数選べます）</div><div class="xkinds" id="xKinds">' + X_KINDS.map((k, i) => '<button data-act="xKind" data-v="' + k + '"' + (i ? '' : ' class="on"') + '>' + k + '</button>').join('') + '</div>'
       + '<input type="text" class="xin" id="xOther" placeholder="内容を書く（例：電球の交換）" style="display:none;margin-top:8px" maxlength="40">'
       + '<div class="lb" style="margin-top:12px">期限</div><div class="xdue"><input type="date" id="xDay" value="' + day + '" min="' + D.today + '"><input type="time" id="xTime" value="' + time + '"></div>'
       + '<div class="lb" style="margin-top:12px">メモ（任意）</div><textarea id="xMemo" placeholder="例：バスタオル2枚、玄関前に置く"></textarea>'
@@ -911,17 +918,20 @@
       + '<div class="btns" style="margin-top:12px"><button class="btn pri full" data-act="xSave" id="xSaveBtn">依頼を出す</button></div></div>');
   }
   function xPickKind(k) {
-    xKind = k;
-    document.querySelectorAll('#xKinds button').forEach(b => b.classList.toggle('on', b.dataset.v === k));
-    const o = document.getElementById('xOther'); o.style.display = k === 'その他' ? 'block' : 'none'; if (k === 'その他') o.focus();
+    // 複数選べる（シーツ交換とタオル届けを一緒に、など）
+    xKinds = xKinds.includes(k) ? xKinds.filter(x => x !== k) : xKinds.concat(k);
+    document.querySelectorAll('#xKinds button').forEach(b => b.classList.toggle('on', xKinds.includes(b.dataset.v)));
+    const on = xKinds.includes('その他'), o = document.getElementById('xOther'); o.style.display = on ? 'block' : 'none'; if (on && k === 'その他') o.focus();
   }
   let xSaving = false;
   async function xSave() {
     if (xSaving) return;
     const room = document.getElementById('xRoom').value, day = document.getElementById('xDay').value, time = document.getElementById('xTime').value,
       memo = document.getElementById('xMemo').value.trim(), by = document.getElementById('xBy').value.trim(),
-      kind = xKind === 'その他' ? document.getElementById('xOther').value.trim() : xKind;
-    if (!kind) { toast('内容を書いてください', true); return; }
+      other = document.getElementById('xOther').value.trim().replace(/・/g, '、'),
+      kind = X_KINDS.filter(k => xKinds.includes(k)).map(k => k === 'その他' ? other : k).filter(Boolean).join('・');
+    if (!kind) { toast(xKinds.includes('その他') ? '内容を書いてください' : '内容を選んでください', true); return; }
+    if (kind.length > 40) { toast('内容が長すぎます（40字まで）。細かいことはメモへ', true); return; }
     if (!day || !time) { toast('期限の日付と時刻を選んでください', true); return; }
     if (!by) { toast('依頼する人の名前を入れてください', true); return; }
     try { localStorage.setItem(X_NAME, by); } catch (e) {}
@@ -1008,6 +1018,7 @@
     else if (a === 'add') addForm(b.dataset.room, b.dataset.day);
     else if (a === 'addSave') addSave();
     else if (a === 'xNew') xForm();
+    else if (a === 'addMenu') addMenu();
     else if (a === 'xKind') xPickKind(v);
     else if (a === 'xSave') xSave();
     else if (a === 'xOpen') xOpen(v);
@@ -1016,7 +1027,7 @@
   // ---------------------------------------------------------------- 新しい版があれば読み直す
   // GitHub Pages はスマホがページを最大10分覚えている。開いたとき・画面に戻ったときに最新のページを取り、
   // 版の目印（BUILD）が違えば読み直す。公開のたびに bump.sh で目印を書き換える（ishiiさん 2026-09-29）
-  const BUILD = '2026-12-03-131641';
+  const BUILD = '2026-12-03-132519';
   async function checkUpdate() {
     if (document.querySelector('.sheet.on, #ask.on')) return;                                  // 作業中は読み直さない
     try {
