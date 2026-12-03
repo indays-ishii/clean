@@ -206,7 +206,9 @@
 
   /* 追加依頼（宿泊中のタオル届け・ゴミ回収など。ishiiさん 2026-12-03） */
   .xhead { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 7px; font-size: 13px; font-weight: 700; color: var(--sub); }
-  .xnew { border: 2px solid var(--matcha); background: var(--card); color: var(--matcha-ink); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; }
+  /* 追加の入口は大きく、緑で塗って目立たせる（ishiiさん 2026-12-03） */
+  .xnew { display: block; width: 100%; height: 52px; margin-top: 12px; border: 0; background: var(--matcha); color: #fff; border-radius: 14px; font-size: 16px; font-weight: 700; }
+  .xnew:active { transform: scale(.98); }
   .xr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; background: none; text-align: left; }
   .xr + .xr { border-top: 1px solid var(--line); }
   .xr .w { width: 62px; flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -892,7 +894,8 @@
   }
   function xBox() {
     const l = xList(), open = l.filter(x => x.state === 'open').length;
-    return '<div class="xhead"><span>追加依頼' + (l.length ? '（未完了 ' + open + '件）' : '') + '</span><button class="xnew" data-act="addMenu">＋ 依頼を追加</button></div>'
+    return '<button class="xnew" data-act="addMenu">＋ 依頼を追加</button>'
+      + (l.length ? '<div class="xhead"><span>追加依頼（未完了 ' + open + '件）</span></div>' : '')
       + (l.length ? '<div class="card">' + l.map(x => '<button class="xr' + (x.state !== 'open' ? ' fin' : '') + '" data-act="xOpen" data-v="' + x.id + '"><span class="w"><small>' + xWhen(x) + '</small>' + hm(x.due) + '</span>'
           + '<span class="n">' + esc(x.room) + '　' + esc(x.kind) + '<small>' + esc([x.memo, x.by ? '依頼：' + x.by : ''].filter(Boolean).join('／')) + '</small></span>' + xChip(x) + '</button>').join('') + '</div>' : '');
   }
@@ -1027,7 +1030,7 @@
   // ---------------------------------------------------------------- 新しい版があれば読み直す
   // GitHub Pages はスマホがページを最大10分覚えている。開いたとき・画面に戻ったときに最新のページを取り、
   // 版の目印（BUILD）が違えば読み直す。公開のたびに bump.sh で目印を書き換える（ishiiさん 2026-09-29）
-  const BUILD = '2026-12-03-132519';
+  const BUILD = '2026-12-03-132936';
   async function checkUpdate() {
     if (document.querySelector('.sheet.on, #ask.on')) return;                                  // 作業中は読み直さない
     try {
