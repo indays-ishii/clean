@@ -915,9 +915,9 @@
       + '<div class="lb">部屋</div><select id="xRoom">' + opts + '</select>'
       + '<div class="lb" style="margin-top:12px">内容（複数選べます）</div><div class="xkinds" id="xKinds">' + X_KINDS.map((k, i) => '<button data-act="xKind" data-v="' + k + '"' + (i ? '' : ' class="on"') + '>' + k + '</button>').join('') + '</div>'
       + '<input type="text" class="xin" id="xOther" placeholder="内容を書く（例：電球の交換）" style="display:none;margin-top:8px" maxlength="40">'
-      + '<div class="lb" style="margin-top:12px">期限（この時刻までに）</div><div class="xdue"><input type="date" id="xDay" value="' + day + '" min="' + D.today + '"><input type="time" id="xTime" value="' + time + '"></div>'
       + '<div class="lb" style="margin-top:12px">開始（任意・この時刻より前には行かない）</div><div class="xdue"><input type="date" id="xSDay" min="' + D.today + '"><input type="time" id="xSTime"></div>'
-      + '<div style="font-size:12px;color:var(--sub);margin-top:4px">時刻だけ入れると、期限と同じ日の扱いです</div>'
+      + '<div style="font-size:12px;color:var(--sub);margin-top:4px">日付を空にして時刻だけ入れると、期限と同じ日の扱いです</div>'
+      + '<div class="lb" style="margin-top:12px">期限（この時刻までに）</div><div class="xdue"><input type="date" id="xDay" value="' + day + '" min="' + D.today + '"><input type="time" id="xTime" value="' + time + '"></div>'
       + '<div class="lb" style="margin-top:12px">メモ（任意）</div><textarea id="xMemo" placeholder="例：バスタオル2枚、玄関前に置く"></textarea>'
       + '<div class="lb" style="margin-top:12px">依頼する人</div><input type="text" class="xin" id="xBy" value="' + esc(name) + '" placeholder="例：石井" maxlength="20">'
       + '<div class="btns" style="margin-top:12px"><button class="btn pri full" data-act="xSave" id="xSaveBtn">依頼を出す</button></div></div>');
@@ -1036,7 +1036,7 @@
   // ---------------------------------------------------------------- 新しい版があれば読み直す
   // GitHub Pages はスマホがページを最大10分覚えている。開いたとき・画面に戻ったときに最新のページを取り、
   // 版の目印（BUILD）が違えば読み直す。公開のたびに bump.sh で目印を書き換える（ishiiさん 2026-09-29）
-  const BUILD = '2026-12-04-131217';
+  const BUILD = '2026-12-04-134236';
   async function checkUpdate() {
     if (document.querySelector('.sheet.on, #ask.on')) return;                                  // 作業中は読み直さない
     try {
