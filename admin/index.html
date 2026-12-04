@@ -211,7 +211,7 @@
   .xnew:active { transform: scale(.98); }
   .xr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; background: none; text-align: left; }
   .xr + .xr { border-top: 1px solid var(--line); }
-  .xr .w { width: 62px; flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .xr .w { width: 76px; flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .xr .w small { display: block; font-size: 10px; font-weight: 600; color: var(--sub); }
   .xr .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
   .xr .n small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -896,7 +896,7 @@
     const l = xList(), open = l.filter(x => x.state === 'open').length;
     return '<button class="xnew" data-act="addMenu">＋ 依頼を追加</button>'
       + (l.length ? '<div class="xhead"><span>追加依頼（未完了 ' + open + '件）</span></div>' : '')
-      + (l.length ? '<div class="card">' + l.map(x => '<button class="xr' + (x.state !== 'open' ? ' fin' : '') + '" data-act="xOpen" data-v="' + x.id + '"><span class="w"><small>' + xWhen(x) + '</small>' + hm(x.due) + '</span>'
+      + (l.length ? '<div class="card">' + l.map(x => '<button class="xr' + (x.state !== 'open' ? ' fin' : '') + '" data-act="xOpen" data-v="' + x.id + '"><span class="w"><small>' + xWhen(x) + (x.start ? ' ' + hm(x.start) + '〜' : '') + '</small>' + hm(x.due) + '</span>'
           + '<span class="n">' + esc(x.room) + '　' + esc(x.kind) + '<small>' + esc([x.memo, x.by ? '依頼：' + x.by : ''].filter(Boolean).join('／')) + '</small></span>' + xChip(x) + '</button>').join('') + '</div>' : '');
   }
   // 追加の入口は1つ。押してから「一部の作業だけ（追加依頼）」か「部屋全体の清掃を1回（臨時の清掃）」を選ぶ（ishiiさん 2026-12-03「ややこしい」）
@@ -915,7 +915,9 @@
       + '<div class="lb">部屋</div><select id="xRoom">' + opts + '</select>'
       + '<div class="lb" style="margin-top:12px">内容（複数選べます）</div><div class="xkinds" id="xKinds">' + X_KINDS.map((k, i) => '<button data-act="xKind" data-v="' + k + '"' + (i ? '' : ' class="on"') + '>' + k + '</button>').join('') + '</div>'
       + '<input type="text" class="xin" id="xOther" placeholder="内容を書く（例：電球の交換）" style="display:none;margin-top:8px" maxlength="40">'
-      + '<div class="lb" style="margin-top:12px">期限</div><div class="xdue"><input type="date" id="xDay" value="' + day + '" min="' + D.today + '"><input type="time" id="xTime" value="' + time + '"></div>'
+      + '<div class="lb" style="margin-top:12px">期限（この時刻までに）</div><div class="xdue"><input type="date" id="xDay" value="' + day + '" min="' + D.today + '"><input type="time" id="xTime" value="' + time + '"></div>'
+      + '<div class="lb" style="margin-top:12px">開始（任意・この時刻より前には行かない）</div><div class="xdue"><input type="date" id="xSDay" min="' + D.today + '"><input type="time" id="xSTime"></div>'
+      + '<div style="font-size:12px;color:var(--sub);margin-top:4px">時刻だけ入れると、期限と同じ日の扱いです</div>'
       + '<div class="lb" style="margin-top:12px">メモ（任意）</div><textarea id="xMemo" placeholder="例：バスタオル2枚、玄関前に置く"></textarea>'
       + '<div class="lb" style="margin-top:12px">依頼する人</div><input type="text" class="xin" id="xBy" value="' + esc(name) + '" placeholder="例：石井" maxlength="20">'
       + '<div class="btns" style="margin-top:12px"><button class="btn pri full" data-act="xSave" id="xSaveBtn">依頼を出す</button></div></div>');
@@ -936,11 +938,15 @@
     if (!kind) { toast(xKinds.includes('その他') ? '内容を書いてください' : '内容を選んでください', true); return; }
     if (kind.length > 40) { toast('内容が長すぎます（40字まで）。細かいことはメモへ', true); return; }
     if (!day || !time) { toast('期限の日付と時刻を選んでください', true); return; }
+    const sDay = document.getElementById('xSDay').value, sTime = document.getElementById('xSTime').value;
+    if (sDay && !sTime) { toast('開始の時刻も選んでください', true); return; }
+    const start = sTime ? (sDay || day) + 'T' + sTime : '';
+    if (start && start >= day + 'T' + time) { toast('開始は期限より前にしてください', true); return; }
     if (!by) { toast('依頼する人の名前を入れてください', true); return; }
     try { localStorage.setItem(X_NAME, by); } catch (e) {}
     xSaving = true; document.getElementById('xSaveBtn').textContent = '送っています…';
     try {
-      const d = await api('extra_add', { room, kind, due: day + 'T' + time, memo, by, via: '管理画面' });
+      const d = await api('extra_add', { room, kind, due: day + 'T' + time, start, memo, by, via: '管理画面' });
       D.extras = d.extras; closeSheet(); render();
       toast(d.dup ? '同じ依頼がすでにあります' : d.line === false ? '依頼は登録しましたが、LINEに送れませんでした' : '依頼を出しました（LINEにも送りました）', d.line === false);
     } catch (e) { if (!e.silent) toast('できませんでした：' + (e.message || ''), true); const b = document.getElementById('xSaveBtn'); if (b) b.textContent = '依頼を出す'; }
@@ -951,7 +957,7 @@
     const x = xList().find(e => e.id === id); if (!x) return;
     xCur = id;
     const ph = Array.from({ length: x.photos || 0 }, (_, i) => API_URL + '?xp=' + x.id + '/' + i);
-    openSheet(x.room + '　' + x.kind, '期限 ' + mdw(x.due.slice(0, 10)) + ' ' + hm(x.due), '<div class="box">'
+    openSheet(x.room + '　' + x.kind, (x.start ? '時間 ' : '期限 ') + mdw(x.due.slice(0, 10)) + ' ' + (x.start ? hm(x.start) + '〜' : '') + hm(x.due), '<div class="box">'
       + '<div class="lb">状態</div>' + xChip(x) + (x.state === 'done' ? '<span style="font-size:13px;color:var(--sub);margin-left:8px">' + md(x.doneAt.slice(0, 10)) + ' ' + hm(x.doneAt) + '</span>' : '')
       + (x.memo ? '<div class="lb" style="margin-top:12px">メモ</div><div class="note">' + esc(x.memo) + '</div>' : '')
       + '<div class="lb" style="margin-top:12px">依頼</div><div style="font-size:14px">' + esc(x.by || '—') + (x.via ? '（' + esc(x.via) + '）' : '') + '　' + md(x.made.slice(0, 10)) + ' ' + hm(x.made) + '</div>'
@@ -1030,7 +1036,7 @@
   // ---------------------------------------------------------------- 新しい版があれば読み直す
   // GitHub Pages はスマホがページを最大10分覚えている。開いたとき・画面に戻ったときに最新のページを取り、
   // 版の目印（BUILD）が違えば読み直す。公開のたびに bump.sh で目印を書き換える（ishiiさん 2026-09-29）
-  const BUILD = '2026-12-03-132936';
+  const BUILD = '2026-12-04-131217';
   async function checkUpdate() {
     if (document.querySelector('.sheet.on, #ask.on')) return;                                  // 作業中は読み直さない
     try {
